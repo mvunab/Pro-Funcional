@@ -149,10 +149,10 @@ export function AdminSidebar({ currentView, onNavigate, onLogout }: AdminSidebar
         id="admin-sidebar-drawer"
         data-open={drawerVisible ? 'true' : 'false'}
         aria-hidden={!drawerVisible}
-        className={`fixed top-0 left-0 z-40 h-full w-56 max-w-[80vw] overflow-hidden border-r transition-[transform,visibility] duration-200 lg:translate-x-0 lg:visible lg:pointer-events-auto ${t.sidebarBg} ${t.sidebarBorder} ${
+        className={`fixed top-0 left-0 z-40 h-full w-56 max-w-[80vw] overflow-hidden border-r ${t.sidebarBg} ${t.sidebarBorder} ${
           drawerVisible
-            ? 'translate-x-0 visible pointer-events-auto'
-            : '-translate-x-full invisible pointer-events-none'
+            ? 'translate-x-0'
+            : 'hidden -translate-x-full pointer-events-none lg:block lg:translate-x-0'
         }`}
       >
         <MenuContent />
