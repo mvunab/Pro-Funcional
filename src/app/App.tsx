@@ -21,6 +21,7 @@ import { OfflineStatusBanner } from './components/OfflineStatusBanner';
 import { PWAInstallPrompt } from './components/shared/PWAInstallPrompt';
 import { initCapacitorBridge } from './utils/capacitorBridge';
 import { setToken } from './data/api';
+import { AdminThemeProvider, getAdminThemeTokens, useAdminTheme } from './components/admin/adminTheme';
 
 import { Logo } from './components/shared/Logo';
 import { ErrorBoundary } from './components/shared/ErrorBoundary';
@@ -156,53 +157,26 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#010A01] text-white flex flex-col w-full max-w-full overflow-x-hidden">
+    <div
+      className={`min-h-screen flex flex-col w-full max-w-full overflow-x-hidden ${
+        role === 'admin' ? '' : 'bg-[#010A01] text-white'
+      }`}
+    >
       <OfflineStatusBanner />
       {role === 'user' && <PWAInstallPrompt />}
 
       {role === 'admin' ? (
-        <div className="flex min-h-screen w-full max-w-full overflow-x-hidden">
-          <button
-            onClick={handleLogout}
-            aria-label="Cerrar sesión"
-            title="Cerrar sesión"
-            className="fixed right-3 top-3 lg:right-4 lg:top-4 z-50 rounded-xl bg-[#05111d] border border-white/20 p-2 sm:px-3 text-white/80 transition-colors hover:bg-white/20 hover:text-white shadow-lg flex items-center gap-1.5 text-xs font-bold"
-          >
-            <LogOut className="h-4 w-4 text-rose-400" />
-            <span className="hidden sm:inline">Cerrar Sesión</span>
-          </button>
-          <AdminSidebar 
-            currentView={adminView} 
-            onNavigate={(view) => navigateAdmin(view as AdminView)}
+        <AdminThemeProvider>
+          <AdminShell
+            adminView={adminView}
+            selectedMemberId={selectedMemberId}
+            onLogout={handleLogout}
+            onNavigateAdmin={(view) => navigateAdmin(view as AdminView)}
+            onViewMember={handleViewMember}
+            onViewRisk={handleViewRisk}
+            onBackToMembers={handleBackToMembers}
           />
-          <main className="flex-1 ml-0 lg:ml-64 p-3 pt-16 sm:p-4 sm:pt-16 lg:p-8 lg:pt-8 w-full max-w-full overflow-x-hidden">
-            <ErrorBoundary>
-              {adminView === 'dashboard' && (
-                <AdminDashboard
-                  onNavigate={(view) => navigateAdmin(view)}
-                />
-              )}
-              {adminView === 'members' && <MembersList onViewMember={handleViewMember} onViewRisk={handleViewRisk} />}
-              {adminView === 'member-detail' && selectedMemberId && (
-                <MemberDetail 
-                  memberId={selectedMemberId} 
-                  onBack={handleBackToMembers}
-                />
-              )}
-              {adminView === 'schedule' && <ScheduleManagement />}
-              {adminView === 'risk' && (
-                <AdminRiskDashboard
-                  memberId={selectedMemberId}
-                  onViewMember={handleViewMember}
-                  onViewMembers={() => navigateAdmin('members')}
-                />
-              )}
-              {adminView === 'staff' && <AdminStaffDashboard />}
-              {adminView === 'payments' && <AdminPayments />}
-              {adminView === 'reminders' && <AdminWhatsAppReminders />}
-            </ErrorBoundary>
-          </main>
-        </div>
+        </AdminThemeProvider>
       ) : (
         <div className="flex min-h-screen flex-col pb-20 w-full max-w-full overflow-x-hidden">
           <header className="sticky top-0 z-40 bg-[#030f1d]/95 backdrop-blur-md border-b border-white/10 px-3 py-2.5 sm:px-8 sm:py-3.5">
@@ -270,6 +244,67 @@ export default function App() {
           />
         </div>
       )}
+    </div>
+  );
+}
+
+function AdminShell({
+  adminView,
+  selectedMemberId,
+  onLogout,
+  onNavigateAdmin,
+  onViewMember,
+  onViewRisk,
+  onBackToMembers,
+}: {
+  adminView: AdminView;
+  selectedMemberId: string | null;
+  onLogout: () => void;
+  onNavigateAdmin: (view: AdminView) => void;
+  onViewMember: (memberId: string) => void;
+  onViewRisk: (memberId: string) => void;
+  onBackToMembers: () => void;
+}) {
+  const { mode } = useAdminTheme();
+  const t = getAdminThemeTokens(mode);
+  const isDashboard = adminView === 'dashboard';
+  const mainTone =
+    mode === 'light' && isDashboard
+      ? `${t.shellBg} ${t.shellText}`
+      : 'bg-[#010A01] text-white';
+
+  return (
+    <div className={`flex min-h-screen w-full max-w-full overflow-x-hidden ${mode === 'light' ? t.shellBg : 'bg-[#010A01]'}`}>
+      <button
+        onClick={onLogout}
+        aria-label="Cerrar sesión"
+        title="Cerrar sesión"
+        className={`fixed right-3 top-3 z-50 flex items-center gap-1.5 rounded-xl border p-2 text-xs font-bold shadow-lg transition-colors sm:px-3 lg:right-4 lg:top-4 ${t.logoutBtn}`}
+      >
+        <LogOut className="h-4 w-4 text-rose-400" />
+        <span className="hidden sm:inline">Cerrar Sesión</span>
+      </button>
+      <AdminSidebar currentView={adminView} onNavigate={(view) => onNavigateAdmin(view as AdminView)} />
+      <main className={`ml-0 w-full max-w-full flex-1 overflow-x-hidden p-3 pt-16 sm:p-4 sm:pt-16 lg:ml-56 lg:p-8 lg:pt-8 ${mainTone}`}>
+        <ErrorBoundary>
+          {adminView === 'dashboard' && <AdminDashboard onNavigate={(view) => onNavigateAdmin(view)} />}
+          {adminView === 'members' && <MembersList onViewMember={onViewMember} onViewRisk={onViewRisk} />}
+          {adminView === 'member-detail' && selectedMemberId && (
+            <MemberDetail memberId={selectedMemberId} onBack={onBackToMembers} />
+          )}
+          {adminView === 'schedule' && <ScheduleManagement />}
+          {adminView === 'risk' && (
+            <AdminRiskDashboard
+              memberId={selectedMemberId}
+              onViewMember={onViewMember}
+              onViewMembers={() => onNavigateAdmin('members')}
+            />
+          )}
+          {adminView === 'staff' && <AdminStaffDashboard />}
+          {adminView === 'payments' && <AdminPayments />}
+          {adminView === 'reminders' && <AdminWhatsAppReminders />}
+        </ErrorBoundary>
+      </main>
     </div>
   );
 }

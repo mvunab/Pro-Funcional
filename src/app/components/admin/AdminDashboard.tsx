@@ -1,10 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  BriefcaseBusiness,
-  CreditCard,
-  UserPlus,
   AlertTriangle,
+  BriefcaseBusiness,
+  CalendarCheck2,
+  CreditCard,
+  Moon,
+  Sun,
+  UserPlus,
+  UserX,
   Users,
+  Wallet,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -16,6 +21,8 @@ import {
   Tooltip,
   Legend,
   BarChart,
+  PieChart,
+  Pie,
   Cell,
 } from 'recharts';
 import {
@@ -26,6 +33,7 @@ import {
   getUserBookings,
   UserBookingRecord,
 } from '../../data/gymStore';
+import { getAdminThemeTokens, useAdminTheme } from './adminTheme';
 
 type PeriodFilter = 'day' | 'week' | 'month';
 
@@ -38,16 +46,6 @@ const PERIOD_LABELS: Record<PeriodFilter, string> = {
   week: 'Esta semana',
   month: 'Este mes',
 };
-
-const CHART_TOOLTIP_STYLE = {
-  backgroundColor: 'rgba(11, 23, 38, 0.96)',
-  border: '1px solid rgba(0, 230, 118, 0.35)',
-  borderRadius: '8px',
-  color: '#fff',
-  fontSize: '12px',
-};
-
-const AXIS_TICK = { fill: 'rgba(247,247,247,0.55)', fontSize: 11 };
 
 function toDateOnly(value: string | Date): string {
   if (typeof value === 'string') return value.slice(0, 10);
@@ -114,15 +112,9 @@ function statusLabel(status?: UserBookingRecord['status']): string {
   return 'Pendiente';
 }
 
-function EmptyChartState({ message }: { message: string }) {
-  return (
-    <div className="flex h-[280px] items-center justify-center rounded-lg border border-dashed border-white/15 bg-black/20 px-6 text-center text-sm text-white/55">
-      {message}
-    </div>
-  );
-}
-
 export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
+  const { mode, setMode } = useAdminTheme();
+  const t = getAdminThemeTokens(mode);
   const [members, setMembers] = useState<GymMember[]>(getMembers);
   const [bookingsVersion, setBookingsVersion] = useState(0);
   const [period, setPeriod] = useState<PeriodFilter>('month');
@@ -179,6 +171,14 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
     );
   }, [periodBookings]);
 
+  const attendanceRate =
+    attendanceTotals.asistencias + attendanceTotals.ausencias > 0
+      ? (
+          (attendanceTotals.asistencias / (attendanceTotals.asistencias + attendanceTotals.ausencias)) *
+          100
+        ).toFixed(0)
+      : '—';
+
   const programSeries = useMemo(() => {
     const counts = { kine: 0, functional: 0, unknown: 0 };
     for (const booking of periodBookings) {
@@ -187,26 +187,28 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       else counts.unknown += 1;
     }
     return [
-      { key: 'functional', label: 'Funcional grupal', sesiones: counts.functional, fill: '#00E676' },
-      { key: 'kine', label: 'Box / kine', sesiones: counts.kine, fill: '#5B8CFF' },
+      { key: 'functional', name: 'Funcional grupal', value: counts.functional, fill: t.brand },
+      { key: 'kine', name: 'Box / kine', value: counts.kine, fill: t.kine },
       ...(counts.unknown > 0
-        ? [{ key: 'unknown', label: 'Sin tipo en dato', sesiones: counts.unknown, fill: '#8B93A7' }]
+        ? [{ key: 'unknown', name: 'Sin tipo en dato', value: counts.unknown, fill: t.pending }]
         : []),
-    ].filter((item) => item.sesiones > 0);
-  }, [periodBookings]);
+    ].filter((item) => item.value > 0);
+  }, [periodBookings, t.brand, t.kine, t.pending]);
 
   const planPrices: Record<string, number> = { Basic: 45000, Standard: 85000, Premium: 120000 };
   const activeMembers = members.filter((member) => member.status === 'active');
   const economyByPlan = useMemo(() => {
     const plans = ['Basic', 'Standard', 'Premium'] as const;
-    return plans.map((plan) => {
-      const count = activeMembers.filter((member) => member.plan === plan).length;
-      return {
-        plan,
-        alumnos: count,
-        ingresoMensualEstimado: count * (planPrices[plan] || 0),
-      };
-    }).filter((row) => row.alumnos > 0);
+    return plans
+      .map((plan) => {
+        const count = activeMembers.filter((member) => member.plan === plan).length;
+        return {
+          plan,
+          alumnos: count,
+          ingresoMensualEstimado: count * (planPrices[plan] || 0),
+        };
+      })
+      .filter((row) => row.alumnos > 0);
   }, [activeMembers]);
 
   const economySnapshot = useMemo(() => {
@@ -223,33 +225,137 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       .slice(0, 40);
   }, [periodBookings]);
 
+  const topAbsenceList = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const booking of periodBookings) {
+      if (booking.status !== 'no-show' || !booking.userName) continue;
+      map.set(booking.userName, (map.get(booking.userName) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([name, ausencias]) => ({ name, ausencias }))
+      .sort((a, b) => b.ausencias - a.ausencias)
+      .slice(0, 6);
+  }, [periodBookings]);
+
   const primaryAxisLabel = period === 'day' ? 'Hora de bloque' : 'Fecha';
   const primaryTitle =
     period === 'day'
-      ? 'Asistencia y ausencias por hora de bloque'
+      ? 'Asistencia y ausencias por hora'
       : `Asistencia y ausencias por fecha · ${PERIOD_LABELS[period]}`;
 
+  const kpiItems = [
+    {
+      label: 'Asistencias',
+      value: String(attendanceTotals.asistencias),
+      hint: PERIOD_LABELS[period],
+      icon: CalendarCheck2,
+    },
+    {
+      label: 'Ausencias',
+      value: String(attendanceTotals.ausencias),
+      hint: PERIOD_LABELS[period],
+      icon: UserX,
+    },
+    {
+      label: 'Tasa asistencia',
+      value: attendanceRate === '—' ? '—' : `${attendanceRate}%`,
+      hint: 'sobre eventos cerrados',
+      icon: Users,
+    },
+    {
+      label: 'MRR est.',
+      value: formatCLP(economySnapshot.mrr),
+      hint: 'snapshot actual',
+      icon: Wallet,
+    },
+  ];
+
+  const EmptyState = ({ message }: { message: string }) => (
+    <div
+      className={`flex h-[240px] items-center justify-center rounded-xl border border-dashed px-6 text-center text-sm sm:h-[280px] ${t.emptyBorder} ${t.emptyBg} ${t.emptyText}`}
+    >
+      {message}
+    </div>
+  );
+
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-end lg:justify-between">
+    <div className={`space-y-4 sm:space-y-5 ${t.shellText}`}>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#00E676]/80">Business intelligence</p>
-          <h1 className="mt-1 text-2xl font-bold text-[#F7F7F7] sm:text-3xl">Dashboard operativo</h1>
-          <p className="mt-1 max-w-2xl text-sm text-white/55">
-            Vista analítica de asistencia real y snapshot económico. Los filtros de periodo aplican a reservas; la economía es un corte actual, no una serie histórica.
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#00E676]">Business intelligence</p>
+          <h1 className={`mt-1 text-2xl font-bold sm:text-3xl ${t.title}`}>Dashboard operativo</h1>
+          <p className={`mt-1 max-w-2xl text-sm ${t.muted}`}>
+            Asistencia por periodo · economía como corte actual · programas solo con tipos reales de reserva.
           </p>
         </div>
 
-        <div className="flex flex-col items-start gap-2 sm:items-end">
-          <p className="text-[11px] uppercase tracking-wide text-white/40">Periodo global</p>
-          <div className="inline-flex rounded-xl border border-white/10 bg-white/5 p-1" role="group" aria-label="Filtro de periodo">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className={`inline-flex rounded-xl border p-1 ${t.controlBorder} ${t.controlBg}`} role="group" aria-label="Tema del panel">
+            <button
+              type="button"
+              onClick={() => setMode('light')}
+              aria-pressed={mode === 'light'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                mode === 'light' ? t.controlActive : t.controlIdle
+              }`}
+            >
+              <Sun className="h-3.5 w-3.5" /> Claro
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('dark')}
+              aria-pressed={mode === 'dark'}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                mode === 'dark' ? t.controlActive : t.controlIdle
+              }`}
+            >
+              <Moon className="h-3.5 w-3.5" /> Oscuro
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <section className={`overflow-hidden rounded-2xl border ${t.panel}`}>
+        <div className="grid grid-cols-2 lg:grid-cols-4">
+          {kpiItems.map((item, index) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.label}
+                className={`flex items-start gap-3 px-4 py-3.5 sm:px-5 sm:py-4 ${
+                  index > 0 ? `border-t lg:border-t-0 lg:border-l ${t.divider}` : ''
+                } ${index === 1 ? `border-l ${t.divider}` : ''} ${index === 3 ? `border-l ${t.divider}` : ''}`}
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#00E676]/15">
+                  <Icon className="h-4 w-4 text-[#00E676]" />
+                </div>
+                <div className="min-w-0">
+                  <p className={`text-[11px] font-medium ${t.faint}`}>{item.label}</p>
+                  <p className={`truncate text-lg font-bold sm:text-xl ${t.title}`}>{item.value}</p>
+                  <p className={`text-[10px] ${t.muted}`}>{item.hint}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className={`rounded-2xl border p-4 sm:p-5 ${t.panel}`}>
+        <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className={`text-lg font-semibold ${t.title}`}>{primaryTitle}</h2>
+            <p className={`text-xs ${t.muted}`}>
+              Unidad: sesiones · eje X: {primaryAxisLabel}
+            </p>
+          </div>
+          <div className={`inline-flex self-start rounded-xl border p-1 ${t.controlBorder} ${t.controlBg}`} role="group" aria-label="Periodo de asistencia">
             {(Object.keys(PERIOD_LABELS) as PeriodFilter[]).map((key) => (
               <button
                 key={key}
                 type="button"
                 onClick={() => setPeriod(key)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
-                  period === key ? 'bg-[#00E676] text-[#021826]' : 'text-white/70 hover:bg-white/10 hover:text-white'
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold sm:px-3.5 sm:text-sm ${
+                  period === key ? t.controlActive : t.controlIdle
                 }`}
               >
                 {PERIOD_LABELS[key]}
@@ -257,51 +363,38 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             ))}
           </div>
         </div>
-      </div>
-
-      <section className="rounded-2xl border border-white/10 bg-[#041018] p-4 sm:p-5">
-        <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold text-white">{primaryTitle}</h2>
-            <p className="text-xs text-white/45">
-              Unidad: sesiones · {attendanceTotals.asistencias} asistencias · {attendanceTotals.ausencias} ausencias ·{' '}
-              {attendanceTotals.pendientes} pendientes
-            </p>
-          </div>
-          <p className="text-[11px] text-white/35">Eje X: {primaryAxisLabel}</p>
-        </div>
 
         {attendanceSeries.length === 0 ? (
-          <EmptyChartState
+          <EmptyState
             message={
               latestBookingDate
-                ? `Sin reservas en ${PERIOD_LABELS[period].toLowerCase()}. Hay actividad registrada hasta ${latestBookingDate}; cambia el filtro para verla.`
+                ? `Sin reservas en ${PERIOD_LABELS[period].toLowerCase()}. Hay actividad hasta ${latestBookingDate}; cambia el filtro para verla.`
                 : `Sin reservas ni asistencias en ${PERIOD_LABELS[period].toLowerCase()}.`
             }
           />
         ) : (
-          <div className="h-[300px] w-full min-w-0 sm:h-[340px]">
+          <div className="h-[280px] w-full min-w-0 sm:h-[340px]">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={attendanceSeries} margin={{ top: 8, right: 8, left: 0, bottom: 8 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
-                <XAxis dataKey="label" tick={AXIS_TICK} axisLine={{ stroke: 'rgba(255,255,255,0.15)' }} tickLine={false} interval="preserveStartEnd" />
+                <CartesianGrid strokeDasharray="3 3" stroke={t.gridStroke} vertical={false} />
+                <XAxis dataKey="label" tick={t.axisTick} axisLine={{ stroke: t.axisLine }} tickLine={false} interval="preserveStartEnd" />
                 <YAxis
                   allowDecimals={false}
-                  tick={AXIS_TICK}
+                  tick={t.axisTick}
                   axisLine={false}
                   tickLine={false}
-                  label={{ value: 'Sesiones', angle: -90, position: 'insideLeft', fill: 'rgba(247,247,247,0.4)', fontSize: 11 }}
+                  label={{ value: 'Sesiones', angle: -90, position: 'insideLeft', fill: t.axisLabel, fontSize: 11 }}
                 />
                 <Tooltip
-                  contentStyle={CHART_TOOLTIP_STYLE}
-                  cursor={{ fill: 'rgba(0, 230, 118, 0.06)' }}
+                  contentStyle={t.tooltip}
+                  cursor={{ fill: t.cursorFill }}
                   formatter={(value: number, name: string) => [`${value} sesiones`, name]}
                   labelFormatter={(label) => `${primaryAxisLabel}: ${label}`}
                 />
-                <Legend wrapperStyle={{ color: 'rgba(247,247,247,0.7)', fontSize: 12 }} />
-                <Bar dataKey="asistencias" name="Asistencias" stackId="a" fill="#00E676" radius={[0, 0, 0, 0]} maxBarSize={42} />
-                <Bar dataKey="ausencias" name="Ausencias" stackId="a" fill="#F87171" maxBarSize={42} />
-                <Bar dataKey="pendientes" name="Pendientes" stackId="a" fill="#64748B" radius={[4, 4, 0, 0]} maxBarSize={42} />
+                <Legend wrapperStyle={{ color: t.legend, fontSize: 12 }} />
+                <Bar dataKey="asistencias" name="Asistencias" stackId="a" fill={t.brand} maxBarSize={42} />
+                <Bar dataKey="ausencias" name="Ausencias" stackId="a" fill={t.danger} maxBarSize={42} />
+                <Bar dataKey="pendientes" name="Pendientes" stackId="a" fill={t.pending} radius={[4, 4, 0, 0]} maxBarSize={42} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -309,171 +402,179 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <section className="rounded-2xl border border-white/10 bg-[#041018] p-4 sm:p-5">
-          <div className="mb-3">
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-white">Economía · snapshot actual</h2>
-                <p className="text-xs text-white/45">
-                  No histórico ni filtrado por periodo. Estimación mensual desde planes activos + saldos registrados.
-                </p>
-              </div>
-              <span className="shrink-0 rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-200">
-                Snapshot
-              </span>
+        <section className={`rounded-2xl border p-4 sm:p-5 ${t.panel}`}>
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div>
+              <h2 className={`text-lg font-semibold ${t.title}`}>Economía · snapshot actual</h2>
+              <p className={`text-xs ${t.muted}`}>No histórico ni filtrado por periodo. Planes activos + saldos.</p>
             </div>
+            <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${t.chip}`}>
+              Snapshot
+            </span>
+          </div>
+
+          <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: 'MRR est.', value: formatCLP(economySnapshot.mrr), accent: true },
+              { label: 'Deuda', value: formatCLP(economySnapshot.deuda) },
+              { label: 'Crédito', value: formatCLP(economySnapshot.credito) },
+              { label: 'Activos', value: String(economySnapshot.activos) },
+            ].map((item) => (
+              <div key={item.label} className={`rounded-xl px-3 py-2 ${t.panelSoft}`}>
+                <p className={`text-[10px] uppercase tracking-wide ${t.faint}`}>{item.label}</p>
+                <p className={`text-sm font-bold ${item.accent ? 'text-[#00E676]' : t.title}`}>{item.value}</p>
+              </div>
+            ))}
           </div>
 
           {economyByPlan.length === 0 ? (
-            <EmptyChartState message="No hay alumnos activos con plan para estimar ingresos." />
+            <EmptyState message="No hay alumnos activos con plan para estimar ingresos." />
           ) : (
-            <>
-              <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-lg bg-black/25 px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-white/40">MRR est.</p>
-                  <p className="text-sm font-bold text-[#00E676]">{formatCLP(economySnapshot.mrr)}</p>
-                </div>
-                <div className="rounded-lg bg-black/25 px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-white/40">Deuda</p>
-                  <p className="text-sm font-bold text-white">{formatCLP(economySnapshot.deuda)}</p>
-                </div>
-                <div className="rounded-lg bg-black/25 px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-white/40">Crédito</p>
-                  <p className="text-sm font-bold text-white">{formatCLP(economySnapshot.credito)}</p>
-                </div>
-                <div className="rounded-lg bg-black/25 px-3 py-2">
-                  <p className="text-[10px] uppercase tracking-wide text-white/40">Activos</p>
-                  <p className="text-sm font-bold text-white">{economySnapshot.activos}</p>
-                </div>
-              </div>
-              <div className="h-[240px] w-full min-w-0">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={economyByPlan} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" vertical={false} />
-                    <XAxis dataKey="plan" tick={AXIS_TICK} axisLine={{ stroke: 'rgba(255,255,255,0.15)' }} tickLine={false} />
-                    <YAxis
-                      tick={AXIS_TICK}
-                      axisLine={false}
-                      tickLine={false}
-                      tickFormatter={(value) =>
-                        new Intl.NumberFormat('es-CL', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value))
-                      }
-                      label={{ value: 'CLP / mes', angle: -90, position: 'insideLeft', fill: 'rgba(247,247,247,0.4)', fontSize: 11 }}
-                    />
-                    <Tooltip
-                      contentStyle={CHART_TOOLTIP_STYLE}
-                      cursor={{ fill: 'rgba(0, 230, 118, 0.06)' }}
-                      formatter={(value: number, name: string) => {
-                        if (name === 'ingresoMensualEstimado') return [formatCLP(value), 'Ingreso mensual est.'];
-                        return [value, name];
-                      }}
-                      labelFormatter={(label) => `Plan ${label}`}
-                    />
-                    <Legend wrapperStyle={{ color: 'rgba(247,247,247,0.7)', fontSize: 12 }} />
-                    <Bar dataKey="ingresoMensualEstimado" name="Ingreso mensual est." fill="#00E676" radius={[6, 6, 0, 0]} maxBarSize={48} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="mt-2 text-[11px] text-white/40">
-                Sesiones restantes en saldo (dato actual): {economySnapshot.sesionesSaldo}. Detalle transaccional en Pagos & MP.
-              </p>
-            </>
+            <div className="h-[220px] w-full min-w-0 sm:h-[240px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={economyByPlan} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={t.gridStroke} vertical={false} />
+                  <XAxis dataKey="plan" tick={t.axisTick} axisLine={{ stroke: t.axisLine }} tickLine={false} />
+                  <YAxis
+                    tick={t.axisTick}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) =>
+                      new Intl.NumberFormat('es-CL', { notation: 'compact', maximumFractionDigits: 1 }).format(Number(value))
+                    }
+                    label={{ value: 'CLP / mes', angle: -90, position: 'insideLeft', fill: t.axisLabel, fontSize: 11 }}
+                  />
+                  <Tooltip
+                    contentStyle={t.tooltip}
+                    cursor={{ fill: t.cursorFill }}
+                    formatter={(value: number, name: string) => {
+                      if (name === 'ingresoMensualEstimado') return [formatCLP(value), 'Ingreso mensual est.'];
+                      return [value, name];
+                    }}
+                    labelFormatter={(label) => `Plan ${label}`}
+                  />
+                  <Bar dataKey="ingresoMensualEstimado" name="Ingreso mensual est." fill={t.brand} radius={[6, 6, 0, 0]} maxBarSize={48} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           )}
+          <p className={`mt-2 text-[11px] ${t.faint}`}>
+            Sesiones en saldo: {economySnapshot.sesionesSaldo}. Detalle transaccional en Pagos.
+          </p>
         </section>
 
-        <section className="rounded-2xl border border-white/10 bg-[#041018] p-4 sm:p-5">
+        <section className={`rounded-2xl border p-4 sm:p-5 ${t.panel}`}>
           <div className="mb-3">
-            <h2 className="text-lg font-semibold text-white">Programas en el periodo</h2>
-            <p className="text-xs text-white/45">
-              Solo tipos presentes en reservas ({PERIOD_LABELS[period].toLowerCase()}): funcional grupal vs box/kine. Sin inferencias de pack ni tokens.
+            <h2 className={`text-lg font-semibold ${t.title}`}>Programas en el periodo</h2>
+            <p className={`text-xs ${t.muted}`}>
+              Categorías excluyentes por tipo de reserva ({PERIOD_LABELS[period].toLowerCase()}).
             </p>
           </div>
 
           {programSeries.length === 0 ? (
-            <EmptyChartState
-              message={`Sin sesiones tipadas en ${PERIOD_LABELS[period].toLowerCase()}. Cuando existan reservas con type, aparecerán aquí.`}
-            />
+            <EmptyState message={`Sin sesiones tipadas en ${PERIOD_LABELS[period].toLowerCase()}.`} />
           ) : (
-            <div className="h-[280px] w-full min-w-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={programSeries} layout="vertical" margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.08)" horizontal={false} />
-                  <XAxis
-                    type="number"
-                    allowDecimals={false}
-                    tick={AXIS_TICK}
-                    axisLine={false}
-                    tickLine={false}
-                    label={{ value: 'Sesiones', position: 'insideBottom', offset: -2, fill: 'rgba(247,247,247,0.4)', fontSize: 11 }}
-                  />
-                  <YAxis type="category" dataKey="label" width={110} tick={AXIS_TICK} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={CHART_TOOLTIP_STYLE}
-                    cursor={{ fill: 'rgba(0, 230, 118, 0.06)' }}
-                    formatter={(value: number) => [`${value} sesiones`, 'Volumen']}
-                  />
-                  <Bar dataKey="sesiones" name="Sesiones" radius={[0, 6, 6, 0]} maxBarSize={28}>
-                    {programSeries.map((entry) => (
-                      <Cell key={entry.key} fill={entry.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1.1fr] sm:items-center">
+              <ul className="space-y-2">
+                {programSeries.map((item) => {
+                  const total = programSeries.reduce((sum, row) => sum + row.value, 0) || 1;
+                  const pct = Math.round((item.value / total) * 100);
+                  return (
+                    <li key={item.key} className={`flex items-center justify-between rounded-xl px-3 py-2 ${t.panelSoft}`}>
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.fill }} />
+                        <span className={`truncate text-sm ${t.title}`}>{item.name}</span>
+                      </div>
+                      <span className={`shrink-0 text-sm font-semibold ${t.muted}`}>
+                        {item.value} · {pct}%
+                      </span>
+                    </li>
+                  );
+                })}
+                {topAbsenceList.length > 0 && (
+                  <li className={`rounded-xl border border-dashed px-3 py-2 ${t.emptyBorder}`}>
+                    <p className={`mb-1.5 text-[11px] font-semibold uppercase tracking-wide ${t.faint}`}>Más ausencias</p>
+                    <div className="space-y-1">
+                      {topAbsenceList.slice(0, 3).map((row) => (
+                        <div key={row.name} className={`flex justify-between text-xs ${t.muted}`}>
+                          <span className="truncate">{row.name}</span>
+                          <span className="font-semibold text-[#E11D48]">{row.ausencias}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </li>
+                )}
+              </ul>
+              <div className="h-[220px] w-full min-w-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={programSeries}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={58}
+                      outerRadius={86}
+                      paddingAngle={2}
+                      stroke={mode === 'light' ? '#fff' : '#041018'}
+                      strokeWidth={3}
+                    >
+                      {programSeries.map((entry) => (
+                        <Cell key={entry.key} fill={entry.fill} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      contentStyle={t.tooltip}
+                      formatter={(value: number, name: string) => [`${value} sesiones`, name]}
+                    />
+                    <Legend wrapperStyle={{ color: t.legend, fontSize: 12 }} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           )}
         </section>
       </div>
 
-      <section className="rounded-2xl border border-white/10 bg-[#041018] p-4 sm:p-5">
+      <section className={`rounded-2xl border p-4 sm:p-5 ${t.panel}`}>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <h2 className="text-lg font-semibold text-white">Detalle operativo</h2>
-            <p className="text-xs text-white/45">
-              Reservas del periodo · {detailRows.length} filas mostradas
-              {periodBookings.length > detailRows.length ? ` de ${periodBookings.length}` : ''}
+            <h2 className={`text-lg font-semibold ${t.title}`}>Detalle operativo</h2>
+            <p className={`text-xs ${t.muted}`}>
+              Reservas del periodo · {detailRows.length}
+              {periodBookings.length > detailRows.length ? ` de ${periodBookings.length}` : ''} filas
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => onNavigate?.('members')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 hover:border-white/20 hover:bg-white/10"
-            >
-              <UserPlus className="h-3.5 w-3.5 text-[#00E676]" /> Alta cliente
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('staff')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 hover:border-white/20 hover:bg-white/10"
-            >
-              <BriefcaseBusiness className="h-3.5 w-3.5 text-[#00E676]" /> Personal
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('payments')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 hover:border-white/20 hover:bg-white/10"
-            >
-              <CreditCard className="h-3.5 w-3.5 text-[#00E676]" /> Pagos
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate?.('risk')}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-xs font-medium text-white/80 hover:border-white/20 hover:bg-white/10"
-            >
-              <AlertTriangle className="h-3.5 w-3.5 text-[#00E676]" /> Inasistencias
-            </button>
+            {[
+              { label: 'Alta cliente', view: 'members' as const, icon: UserPlus },
+              { label: 'Personal', view: 'staff' as const, icon: BriefcaseBusiness },
+              { label: 'Pagos', view: 'payments' as const, icon: CreditCard },
+              { label: 'Inasistencias', view: 'risk' as const, icon: AlertTriangle },
+            ].map((action) => {
+              const Icon = action.icon;
+              return (
+                <button
+                  key={action.view}
+                  type="button"
+                  onClick={() => onNavigate?.(action.view)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${t.controlBorder} ${t.controlBg} ${t.controlIdle}`}
+                >
+                  <Icon className="h-3.5 w-3.5 text-[#00E676]" /> {action.label}
+                </button>
+              );
+            })}
           </div>
         </div>
 
         {detailRows.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-white/15 bg-black/20 px-4 py-8 text-center text-sm text-white/55">
+          <div className={`rounded-xl border border-dashed px-4 py-8 text-center text-sm ${t.emptyBorder} ${t.emptyBg} ${t.emptyText}`}>
             No hay filas para {PERIOD_LABELS[period].toLowerCase()}.
             {latestBookingDate ? ` Última reserva en datos: ${latestBookingDate}.` : ''}
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-white/10">
-            <table className="min-w-[640px] w-full text-left text-sm">
-              <thead className="bg-white/5 text-[11px] uppercase tracking-wide text-white/45">
+          <div className={`-mx-1 overflow-x-auto rounded-xl border ${t.divider}`}>
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className={`text-[11px] uppercase tracking-wide ${t.tableHead}`}>
                 <tr>
                   <th className="px-3 py-2.5 font-semibold">Fecha</th>
                   <th className="px-3 py-2.5 font-semibold">Hora</th>
@@ -485,7 +586,7 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
               </thead>
               <tbody>
                 {detailRows.map((row) => (
-                  <tr key={row.id} className="border-t border-white/5 text-white/80">
+                  <tr key={row.id} className={`border-t ${t.tableRow}`}>
                     <td className="whitespace-nowrap px-3 py-2.5">{row.date}</td>
                     <td className="whitespace-nowrap px-3 py-2.5">{bookingHourLabel(row)}</td>
                     <td className="px-3 py-2.5">{row.userName || '—'}</td>
@@ -497,10 +598,10 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       <span
                         className={
                           row.status === 'attended'
-                            ? 'text-[#00E676]'
+                            ? 'font-medium text-[#00E676]'
                             : row.status === 'no-show'
-                              ? 'text-rose-300'
-                              : 'text-white/55'
+                              ? 'font-medium text-[#E11D48]'
+                              : t.muted
                         }
                       >
                         {statusLabel(row.status)}
@@ -513,11 +614,6 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
           </div>
         )}
       </section>
-
-      <p className="flex items-center gap-2 text-[11px] text-white/35">
-        <Users className="h-3.5 w-3.5" />
-        Navegación lateral intacta · tokens recuperativos no modelados en datos · sin series económicas inventadas
-      </p>
     </div>
   );
 }
