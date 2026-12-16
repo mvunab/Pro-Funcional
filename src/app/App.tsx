@@ -275,19 +275,29 @@ function AdminShell({
 
   return (
     <div className={`flex min-h-screen w-full max-w-full overflow-x-hidden ${mode === 'light' ? t.shellBg : 'bg-[#010A01]'}`}>
-      <button
-        onClick={onLogout}
-        aria-label="Cerrar sesión"
-        title="Cerrar sesión"
-        className={`fixed right-3 top-3 z-50 flex items-center gap-1.5 rounded-xl border p-2 text-xs font-bold shadow-lg transition-colors sm:px-3 lg:right-4 lg:top-4 ${t.logoutBtn}`}
-      >
-        <LogOut className="h-4 w-4 text-rose-400" />
-        <span className="hidden sm:inline">Cerrar Sesión</span>
-      </button>
-      <AdminSidebar currentView={adminView} onNavigate={(view) => onNavigateAdmin(view as AdminView)} />
-      <main className={`ml-0 w-full max-w-full flex-1 overflow-x-hidden p-3 pt-16 sm:p-4 sm:pt-16 lg:ml-56 lg:p-8 lg:pt-8 ${mainTone}`}>
+      <AdminSidebar
+        currentView={adminView}
+        onNavigate={(view) => onNavigateAdmin(view as AdminView)}
+        onLogout={onLogout}
+      />
+      <main className={`ml-0 w-full max-w-full flex-1 overflow-x-hidden p-3 pt-16 sm:p-4 sm:pt-16 lg:ml-56 lg:p-6 lg:pt-6 ${mainTone}`}>
         <ErrorBoundary>
-          {adminView === 'dashboard' && <AdminDashboard onNavigate={(view) => onNavigateAdmin(view)} />}
+          {adminView === 'dashboard' && (
+            <AdminDashboard onNavigate={(view) => onNavigateAdmin(view)} onLogout={onLogout} />
+          )}
+          {adminView !== 'dashboard' && (
+            <div className="mb-4 flex justify-end">
+              <button
+                type="button"
+                onClick={onLogout}
+                aria-label="Cerrar sesión"
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold ${t.logoutBtn}`}
+              >
+                <LogOut className="h-4 w-4 text-rose-400" />
+                <span>Cerrar Sesión</span>
+              </button>
+            </div>
+          )}
           {adminView === 'members' && <MembersList onViewMember={onViewMember} onViewRisk={onViewRisk} />}
           {adminView === 'member-detail' && selectedMemberId && (
             <MemberDetail memberId={selectedMemberId} onBack={onBackToMembers} />

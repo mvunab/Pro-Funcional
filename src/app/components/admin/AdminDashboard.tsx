@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   CalendarCheck2,
   CreditCard,
+  LogOut,
   Moon,
   Sun,
   UserPlus,
@@ -39,6 +40,7 @@ type PeriodFilter = 'day' | 'week' | 'month';
 
 interface AdminDashboardProps {
   onNavigate?: (view: 'members' | 'staff' | 'payments' | 'risk') => void;
+  onLogout?: () => void;
 }
 
 const PERIOD_LABELS: Record<PeriodFilter, string> = {
@@ -112,7 +114,7 @@ function statusLabel(status?: UserBookingRecord['status']): string {
   return 'Pendiente';
 }
 
-export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
+export function AdminDashboard({ onNavigate, onLogout }: AdminDashboardProps) {
   const { mode, setMode } = useAdminTheme();
   const t = getAdminThemeTokens(mode);
   const [members, setMembers] = useState<GymMember[]>(getMembers);
@@ -280,37 +282,58 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
 
   return (
     <div className={`space-y-4 sm:space-y-5 ${t.shellText}`}>
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-[#00E676]">Business intelligence</p>
-          <h1 className={`mt-1 text-2xl font-bold sm:text-3xl ${t.title}`}>Dashboard operativo</h1>
-          <p className={`mt-1 max-w-2xl text-sm ${t.muted}`}>
-            Asistencia por periodo · economía como corte actual · programas solo con tipos reales de reserva.
-          </p>
-        </div>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+          <div className="min-w-0 flex-1 pr-0 sm:pr-4">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.18em]" style={{ color: t.brandText }}>
+              Business intelligence
+            </p>
+            <h1 className={`mt-1 text-2xl font-bold sm:text-3xl ${t.title}`}>Dashboard operativo</h1>
+            <p className={`mt-1 max-w-2xl text-sm ${t.muted}`}>
+              Asistencia por periodo · economía como corte actual · programas solo con tipos reales de reserva.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className={`inline-flex rounded-xl border p-1 ${t.controlBorder} ${t.controlBg}`} role="group" aria-label="Tema del panel">
-            <button
-              type="button"
-              onClick={() => setMode('light')}
-              aria-pressed={mode === 'light'}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                mode === 'light' ? t.controlActive : t.controlIdle
-              }`}
+          <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center sm:justify-end sm:gap-4">
+            <div
+              data-testid="admin-theme-toggle"
+              className={`inline-flex w-fit shrink-0 rounded-xl border p-1 ${t.controlBorder} ${t.controlBg}`}
+              role="group"
+              aria-label="Tema del panel"
             >
-              <Sun className="h-3.5 w-3.5" /> Claro
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('dark')}
-              aria-pressed={mode === 'dark'}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
-                mode === 'dark' ? t.controlActive : t.controlIdle
-              }`}
-            >
-              <Moon className="h-3.5 w-3.5" /> Oscuro
-            </button>
+              <button
+                type="button"
+                onClick={() => setMode('light')}
+                aria-pressed={mode === 'light'}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                  mode === 'light' ? t.controlActive : t.controlIdle
+                }`}
+              >
+                <Sun className="h-3.5 w-3.5" /> Claro
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode('dark')}
+                aria-pressed={mode === 'dark'}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                  mode === 'dark' ? t.controlActive : t.controlIdle
+                }`}
+              >
+                <Moon className="h-3.5 w-3.5" /> Oscuro
+              </button>
+            </div>
+            {onLogout && (
+              <button
+                type="button"
+                data-testid="admin-logout"
+                onClick={onLogout}
+                aria-label="Cerrar sesión"
+                className={`inline-flex w-fit shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold ${t.logoutBtn}`}
+              >
+                <LogOut className="h-4 w-4 text-rose-500" />
+                <span>Cerrar Sesión</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -391,7 +414,10 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                   formatter={(value: number, name: string) => [`${value} sesiones`, name]}
                   labelFormatter={(label) => `${primaryAxisLabel}: ${label}`}
                 />
-                <Legend wrapperStyle={{ color: t.legend, fontSize: 12 }} />
+                <Legend
+                  wrapperStyle={{ color: t.legend, fontSize: 12 }}
+                  formatter={(value) => <span style={{ color: mode === 'light' ? '#334155' : t.legend }}>{value}</span>}
+                />
                 <Bar dataKey="asistencias" name="Asistencias" stackId="a" fill={t.brand} maxBarSize={42} />
                 <Bar dataKey="ausencias" name="Ausencias" stackId="a" fill={t.danger} maxBarSize={42} />
                 <Bar dataKey="pendientes" name="Pendientes" stackId="a" fill={t.pending} radius={[4, 4, 0, 0]} maxBarSize={42} />
@@ -422,7 +448,12 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
             ].map((item) => (
               <div key={item.label} className={`rounded-xl px-3 py-2 ${t.panelSoft}`}>
                 <p className={`text-[10px] uppercase tracking-wide ${t.faint}`}>{item.label}</p>
-                <p className={`text-sm font-bold ${item.accent ? 'text-[#00E676]' : t.title}`}>{item.value}</p>
+                <p
+                  className={`text-sm font-bold ${t.title}`}
+                  style={item.accent ? { color: t.brandText } : undefined}
+                >
+                  {item.value}
+                </p>
               </div>
             ))}
           </div>
@@ -526,7 +557,10 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       contentStyle={t.tooltip}
                       formatter={(value: number, name: string) => [`${value} sesiones`, name]}
                     />
-                    <Legend wrapperStyle={{ color: t.legend, fontSize: 12 }} />
+                    <Legend
+                      wrapperStyle={{ color: t.legend, fontSize: 12 }}
+                      formatter={(value) => <span style={{ color: mode === 'light' ? '#334155' : t.legend }}>{value}</span>}
+                    />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
@@ -598,11 +632,12 @@ export function AdminDashboard({ onNavigate }: AdminDashboardProps) {
                       <span
                         className={
                           row.status === 'attended'
-                            ? 'font-medium text-[#00E676]'
+                            ? 'font-medium'
                             : row.status === 'no-show'
                               ? 'font-medium text-[#E11D48]'
                               : t.muted
                         }
+                        style={row.status === 'attended' ? { color: t.brandText } : undefined}
                       >
                         {statusLabel(row.status)}
                       </span>

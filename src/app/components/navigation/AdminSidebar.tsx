@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
-import { LayoutDashboard, Users, Calendar, Menu, X, AlertTriangle, BriefcaseBusiness, CreditCard, MessageSquare } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, Menu, X, AlertTriangle, BriefcaseBusiness, CreditCard, MessageSquare, LogOut } from 'lucide-react';
 import { Logo } from '../shared/Logo';
 import { getAdminThemeTokens, useAdminTheme } from '../admin/adminTheme';
 
 interface AdminSidebarProps {
   currentView: string;
   onNavigate: (view: 'dashboard' | 'members' | 'schedule' | 'risk' | 'staff' | 'payments' | 'reminders') => void;
+  onLogout?: () => void;
 }
 
-export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
+export function AdminSidebar({ currentView, onNavigate, onLogout }: AdminSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const { mode } = useAdminTheme();
   const t = getAdminThemeTokens(mode);
@@ -25,7 +26,7 @@ export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
   const MenuContent = () => (
     <div className="flex h-full flex-col">
       <div className={`space-y-2 border-b p-5 ${t.sidebarBorder}`}>
-        <Logo size="md" />
+        <Logo size="md" onBackground={mode === 'light' ? 'light' : 'dark'} />
         <p className={`text-[11px] font-semibold uppercase tracking-wide ${t.sidebarMuted}`}>Panel administrativo</p>
       </div>
 
@@ -51,7 +52,7 @@ export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
           );
         })}
       </nav>
-      <div className={`border-t p-3 ${t.sidebarBorder}`}>
+      <div className={`space-y-2 border-t p-3 ${t.sidebarBorder}`}>
         <button
           type="button"
           onClick={() => {
@@ -65,6 +66,20 @@ export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
           <BriefcaseBusiness className="h-[18px] w-[18px]" />
           <span className="font-medium">Personal</span>
         </button>
+        {onLogout && (
+          <button
+            type="button"
+            onClick={() => {
+              setIsOpen(false);
+              onLogout();
+            }}
+            aria-label="Cerrar sesión"
+            className={`flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium ${t.logoutBtn}`}
+          >
+            <LogOut className="h-[18px] w-[18px] text-rose-500" />
+            <span>Cerrar Sesión</span>
+          </button>
+        )}
       </div>
     </div>
   );

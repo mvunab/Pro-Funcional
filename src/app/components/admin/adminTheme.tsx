@@ -100,9 +100,10 @@ export function getAdminThemeTokens(mode: AdminColorMode) {
       cursorFill: 'rgba(0, 230, 118, 0.08)',
       logoutBtn: 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-[#021826]',
       brand: '#00E676',
+      brandText: '#047857',
       danger: '#E11D48',
       pending: '#64748B',
-      kine: '#2563EB',
+      kine: '#1D4ED8',
     } as const;
   }
 
@@ -146,6 +147,7 @@ export function getAdminThemeTokens(mode: AdminColorMode) {
     cursorFill: 'rgba(0, 230, 118, 0.06)',
     logoutBtn: 'bg-[#05111d] border-white/20 text-white/80 hover:bg-white/20 hover:text-white',
     brand: '#00E676',
+    brandText: '#00E676',
     danger: '#F87171',
     pending: '#64748B',
     kine: '#5B8CFF',
