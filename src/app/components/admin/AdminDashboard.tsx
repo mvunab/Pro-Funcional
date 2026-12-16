@@ -560,7 +560,7 @@ export function AdminDashboard({ onNavigate, onLogout }: AdminDashboardProps) {
                       innerRadius={58}
                       outerRadius={86}
                       paddingAngle={2}
-                      stroke={mode === 'light' ? '#fff' : '#041018'}
+                      stroke={mode === 'light' ? '#FFFAF1' : '#041018'}
                       strokeWidth={3}
                     >
                       {programSeries.map((entry) => (

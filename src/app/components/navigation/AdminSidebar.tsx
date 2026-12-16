@@ -124,7 +124,7 @@ export function AdminSidebar({ currentView, onNavigate, onLogout }: AdminSidebar
         onClick={() => setIsOpen(!isOpen)}
         className={`fixed left-3 top-3 z-50 flex items-center gap-2 rounded-xl border p-2 shadow-xl transition-all active:scale-95 lg:hidden ${
           mode === 'light'
-            ? 'border-slate-200 bg-white text-[#021826]'
+            ? 'border-[#E0D5C4] bg-[#FFFAF1] text-[#021826]'
             : 'border-white/20 bg-[#05111d] text-white'
         }`}
         aria-label="Menú Staff"
