@@ -85,6 +85,26 @@ function isInPeriod(dateStr: string, period: PeriodFilter, reference = new Date(
   return target.startsWith(`${year}-${month}`);
 }
 
+/** Solo Hoy / Esta semana / Este mes son seleccionables: no invitar a filtrar si la fecha queda fuera de los tres. */
+function isReachableViaPeriodFilters(dateStr: string, reference = new Date()): boolean {
+  return (
+    isInPeriod(dateStr, 'day', reference) ||
+    isInPeriod(dateStr, 'week', reference) ||
+    isInPeriod(dateStr, 'month', reference)
+  );
+}
+
+function attendanceEmptyMessage(period: PeriodFilter, latestBookingDate: string | null): string {
+  const periodLabel = PERIOD_LABELS[period].toLowerCase();
+  if (!latestBookingDate) {
+    return `Sin reservas ni asistencias en ${periodLabel}.`;
+  }
+  if (isReachableViaPeriodFilters(latestBookingDate)) {
+    return `Sin reservas en ${periodLabel}. Hay actividad hasta ${latestBookingDate}; cambia el filtro para verla.`;
+  }
+  return `Sin reservas en ${periodLabel}. Última actividad registrada: ${latestBookingDate}.`;
+}
+
 function bookingHourLabel(booking: UserBookingRecord): string {
   const start = (booking.time || '').split(' - ')[0]?.trim() || '';
   if (/^\d{1,2}:\d{2}$/.test(start)) return start.slice(0, 5);
@@ -388,13 +408,7 @@ export function AdminDashboard({ onNavigate, onLogout }: AdminDashboardProps) {
         </div>
 
         {attendanceSeries.length === 0 ? (
-          <EmptyState
-            message={
-              latestBookingDate
-                ? `Sin reservas en ${PERIOD_LABELS[period].toLowerCase()}. Hay actividad hasta ${latestBookingDate}; cambia el filtro para verla.`
-                : `Sin reservas ni asistencias en ${PERIOD_LABELS[period].toLowerCase()}.`
-            }
-          />
+          <EmptyState message={attendanceEmptyMessage(period, latestBookingDate)} />
         ) : (
           <div className="h-[280px] w-full min-w-0 sm:h-[340px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -602,8 +616,7 @@ export function AdminDashboard({ onNavigate, onLogout }: AdminDashboardProps) {
 
         {detailRows.length === 0 ? (
           <div className={`rounded-xl border border-dashed px-4 py-8 text-center text-sm ${t.emptyBorder} ${t.emptyBg} ${t.emptyText}`}>
-            No hay filas para {PERIOD_LABELS[period].toLowerCase()}.
-            {latestBookingDate ? ` Última reserva en datos: ${latestBookingDate}.` : ''}
+            {attendanceEmptyMessage(period, latestBookingDate)}
           </div>
         ) : (
           <div className={`-mx-1 overflow-x-auto rounded-xl border ${t.divider}`}>
