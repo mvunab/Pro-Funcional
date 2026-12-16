@@ -1,14 +1,42 @@
-import React, { useState } from 'react';
-import { LayoutDashboard, Users, Calendar, Menu, X, AlertTriangle, BriefcaseBusiness, CreditCard, MessageSquare } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { LayoutDashboard, Users, Calendar, Menu, X, AlertTriangle, BriefcaseBusiness, CreditCard, MessageSquare, LogOut } from 'lucide-react';
 import { Logo } from '../shared/Logo';
+import { getAdminThemeTokens, useAdminTheme } from '../admin/adminTheme';
 
 interface AdminSidebarProps {
   currentView: string;
   onNavigate: (view: 'dashboard' | 'members' | 'schedule' | 'risk' | 'staff' | 'payments' | 'reminders') => void;
+  onLogout?: () => void;
 }
 
-export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
+export function AdminSidebar({ currentView, onNavigate, onLogout }: AdminSidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(min-width: 1024px)').matches : false,
+  );
+  const asideRef = useRef<HTMLElement>(null);
+  const { mode } = useAdminTheme();
+  const t = getAdminThemeTokens(mode);
+  const drawerVisible = isDesktop || isOpen;
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (isDesktop && isOpen) setIsOpen(false);
+  }, [isDesktop, isOpen]);
+
+  useEffect(() => {
+    const el = asideRef.current;
+    if (!el) return;
+    if (!drawerVisible) el.setAttribute('inert', '');
+    else el.removeAttribute('inert');
+  }, [drawerVisible]);
 
   const menuItems = [
     { id: 'dashboard', label: 'Resumen', icon: LayoutDashboard },
@@ -20,80 +48,111 @@ export function AdminSidebar({ currentView, onNavigate }: AdminSidebarProps) {
   ];
 
   const MenuContent = () => (
-    <div className="flex flex-col h-full">
-      <div className="p-6 border-b border-white/10 space-y-2">
-        <Logo size="md" />
-        <p className="text-xs text-[#F7F7F7]/60 font-semibold tracking-wide uppercase">Panel administrativo</p>
+    <div className="flex h-full min-w-0 flex-col overflow-hidden">
+      <div className={`min-w-0 space-y-2 border-b px-4 py-4 ${t.sidebarBorder}`}>
+        <Logo
+          size="sm"
+          compact
+          className="w-full"
+          onBackground={mode === 'light' ? 'light' : 'dark'}
+        />
+        <p className={`text-[11px] font-semibold uppercase tracking-wide ${t.sidebarMuted}`}>Panel administrativo</p>
       </div>
-      
-      <nav className="flex-1 p-4">
+
+      <nav className="min-w-0 flex-1 overflow-y-auto p-3" aria-hidden={!drawerVisible}>
         {menuItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentView === item.id;
-          
+
           return (
             <button
               key={item.id}
+              type="button"
+              tabIndex={drawerVisible ? 0 : -1}
               onClick={() => {
                 onNavigate(item.id as any);
                 setIsOpen(false);
               }}
-              className={`interactive-element interactive-glow w-full flex items-center gap-3 px-4 py-3 rounded-lg mb-2 ${
-                isActive 
-                  ? 'bg-[#00E676] text-[#021826] font-bold shadow-md shadow-[#00E676]/20 border border-[#00E676]/60' 
-                  : 'text-white/80 hover:bg-white/10 border border-transparent hover:border-white/10'
+              className={`interactive-element mb-1.5 flex w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${
+                isActive ? t.sidebarItemActive : t.sidebarItem
               }`}
             >
-              <Icon className="w-5 h-5" />
-              <span className="font-medium">{item.label}</span>
+              <Icon className="h-[18px] w-[18px] shrink-0" />
+              <span className="min-w-0 truncate font-medium">{item.label}</span>
             </button>
           );
         })}
       </nav>
-      <div className="border-t border-white/10 p-4">
+      <div className={`min-w-0 space-y-2 border-t p-3 ${t.sidebarBorder}`}>
         <button
           type="button"
+          tabIndex={drawerVisible ? 0 : -1}
           onClick={() => {
             onNavigate('staff');
             setIsOpen(false);
           }}
-          className={`interactive-element interactive-glow w-full flex items-center gap-3 rounded-lg border px-4 py-3 ${
-            currentView === 'staff'
-              ? 'border-[#00E676]/60 bg-[#00E676] font-bold text-[#021826] shadow-md shadow-[#00E676]/20'
-              : 'border-transparent text-white/80 hover:border-white/10 hover:bg-white/10'
+          className={`interactive-element flex w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-sm ${
+            currentView === 'staff' ? t.sidebarItemActive : t.sidebarItem
           }`}
         >
-          <BriefcaseBusiness className="h-5 w-5" />
-          <span className="font-medium">Personal</span>
+          <BriefcaseBusiness className="h-[18px] w-[18px] shrink-0" />
+          <span className="min-w-0 truncate font-medium">Personal</span>
         </button>
+        {onLogout && (
+          <button
+            type="button"
+            tabIndex={drawerVisible ? 0 : -1}
+            onClick={() => {
+              setIsOpen(false);
+              onLogout();
+            }}
+            aria-label="Cerrar sesión"
+            className={`flex w-full min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium ${t.logoutBtn}`}
+          >
+            <LogOut className="h-[18px] w-[18px] shrink-0 text-rose-500" />
+            <span className="min-w-0 truncate">Cerrar Sesión</span>
+          </button>
+        )}
       </div>
     </div>
   );
 
   return (
     <>
-      {/* Mobile Menu Button */}
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="lg:hidden fixed top-3 left-3 z-50 p-2 bg-[#05111d] border border-white/20 rounded-xl text-white shadow-xl flex items-center gap-2 active:scale-95 transition-all"
+        className={`fixed left-3 top-3 z-50 flex items-center gap-2 rounded-xl border p-2 shadow-xl transition-all active:scale-95 lg:hidden ${
+          mode === 'light'
+            ? 'border-[#E0D5C4] bg-[#FFFAF1] text-[#021826]'
+            : 'border-white/20 bg-[#05111d] text-white'
+        }`}
         aria-label="Menú Staff"
+        aria-expanded={isOpen}
+        aria-controls="admin-sidebar-drawer"
       >
-        {isOpen ? <X className="w-5 h-5 text-rose-400" /> : <Menu className="w-5 h-5 text-[#00E676]" />}
-        <span className="text-xs font-bold text-white tracking-wide">Menú Staff</span>
+        {isOpen ? <X className="h-5 w-5 text-rose-400" /> : <Menu className="h-5 w-5 text-[#00E676]" />}
+        <span className={`text-xs font-bold tracking-wide ${mode === 'light' ? 'text-[#021826]' : 'text-white'}`}>
+          Menú Staff
+        </span>
       </button>
 
-      {/* Mobile Overlay */}
-      {isOpen && (
+      {isOpen && !isDesktop && (
         <div
-          className="lg:hidden fixed inset-0 bg-black/70 backdrop-blur-sm z-40 animate-fadeIn"
+          className="fixed inset-0 z-40 animate-fadeIn bg-black/70 backdrop-blur-sm lg:hidden"
           onClick={() => setIsOpen(false)}
         />
       )}
 
-      {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full w-64 max-w-[80vw] bg-[#05111d] border-r border-white/10 z-40 transition-transform lg:translate-x-0 ${
-          isOpen ? 'translate-x-0' : '-translate-x-full'
+        ref={asideRef}
+        id="admin-sidebar-drawer"
+        data-open={drawerVisible ? 'true' : 'false'}
+        aria-hidden={!drawerVisible}
+        className={`fixed top-0 left-0 z-40 h-full w-56 max-w-[80vw] overflow-hidden border-r ${t.sidebarBg} ${t.sidebarBorder} ${
+          drawerVisible
+            ? 'translate-x-0'
+            : 'hidden -translate-x-full pointer-events-none lg:block lg:translate-x-0'
         }`}
       >
         <MenuContent />
